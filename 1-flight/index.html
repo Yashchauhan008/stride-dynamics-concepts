@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../shared/logo.png">
+<title>Stride Dynamics: the flight</title>
+<meta name="description" content="Stride VPS keeps drones navigating when GNSS (GPS) is jammed, spoofed or gone. Made in India.">
+<style>
+@font-face{font-family:Archivo;src:url(../shared/fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{color-scheme:light;--ink:#14251c;--mut:#4a5c51;--sky:#cfe5f1;--haze:#eef3ea;--white:#fff;--lemon:#ffe03d;--leaf:#1d6b45;--red:#d8321b;--line:#14251c2e;--pad:max(5vw,18px)}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{font:17px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--haze);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}h1,h2,h3{font-stretch:118%;font-weight:750;line-height:1.02;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(42px,7vw,104px)}h2{font-size:clamp(34px,5vw,72px)}h3{font-size:clamp(22px,2.1vw,30px);line-height:1.12}
+p{max-width:58ch;text-wrap:pretty}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:99;background:#fff;padding:10px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;border:0;font-size:17px;font-family:inherit;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.btn:hover{background:var(--leaf)}.btn:active{transform:translateY(2px)}.btn.alt{background:#fff;color:var(--ink)}.btn.alt:hover{background:var(--lemon)}
+
+header{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;gap:28px;padding:16px var(--pad);transition:background .3s,padding .3s}
+header.scrolled{background:#fffffff0;padding-block:10px}header img{width:132px;display:block}
+nav{margin-left:auto;display:flex;gap:26px;align-items:center}nav a{text-decoration:none;font-weight:550;font-size:16px}nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}nav .btn{min-height:44px;padding:0 18px}
+#menu{display:none;margin-left:auto;min-height:44px;padding:0 14px;font:600 16px Archivo,sans-serif;background:#fff;color:var(--ink);border:0}
+
+/* the flight: canvas stays put, chapters scroll over it */
+.flight{position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:linear-gradient(#a9d3ea,#dcebee 48%,#f3f1e2 62%)}
+.stage canvas{width:100%;height:100%;display:block}
+.chapters{position:relative;margin-top:-100vh;margin-top:-100svh;pointer-events:none}
+.ch{min-height:190vh;padding:0 var(--pad);display:flex}
+.ch>div{position:sticky;top:50vh;transform:translateY(-50%);align-self:flex-start;height:max-content;margin-block:70vh 20vh;pointer-events:auto}
+.ch.first{min-height:150vh}.ch.first>div{top:0;transform:none;margin:0;height:100vh;height:100svh;width:100%;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(104px,15vh,170px) 0 34px}
+.first h1 span{display:block}.first p{font-size:clamp(18px,1.6vw,23px);max-width:34ch;margin-bottom:22px;font-weight:500}
+.first .row{display:flex;gap:10px;flex-wrap:wrap}
+.note{background:#fff;padding:clamp(22px,2.6vw,38px);width:min(500px,100%)}.note h2{font-size:clamp(32px,3.9vw,58px);margin-bottom:16px}.note p+p{margin-top:10px}
+.right{justify-content:flex-end}.bad .note{background:var(--red);color:#fff}.good .note{background:var(--lemon)}
+.note dl{display:grid;gap:14px}.note dl div{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}.note dt{font-size:clamp(38px,4vw,60px);font-weight:750;font-stretch:118%;line-height:1;letter-spacing:-.03em}.note dd{margin:0}
+.note ol{list-style:none;padding:0;display:grid;gap:12px;margin-top:6px}.note li b{display:block}
+.small{font-size:14px;color:var(--mut);margin-top:16px}
+/* where the position comes from, right now */
+#src{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#fff;padding:12px 18px;font-weight:600;font-size:16px;display:flex;gap:12px;align-items:center;white-space:nowrap;opacity:0;transition:opacity .4s,background .3s,color .3s}
+#src.on{opacity:1}#src i{width:12px;height:12px;border-radius:50%;background:#1a78c2}#src.lost{background:var(--red);color:#fff}#src.lost i{background:#fff}#src.seen{background:var(--lemon)}#src.seen i{background:var(--ink)}
+
+.band{padding:clamp(80px,11vw,170px) var(--pad)}.in{max-width:1320px;margin:0 auto}
+.lead{font-size:clamp(18px,1.6vw,22px);margin-top:20px;color:var(--mut);max-width:46ch}
+.fc{background:#fff}.fc .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(32px,6vw,96px);align-items:center}
+.plug{display:grid;grid-template-columns:1fr minmax(90px,1fr) 1fr;align-items:center}.plug>div{background:var(--haze);aspect-ratio:1;display:grid;place-content:center;text-align:center;padding:12px}.plug>div:first-child{background:var(--lemon)}.plug b{font-size:clamp(18px,2vw,28px);font-stretch:112%;line-height:1.1}.plug span{font-size:15px;margin-top:6px}
+.wire{position:relative;height:4px;background:var(--ink)}.wire em{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-style:normal;font-size:15px;font-weight:600}.wire i{position:absolute;top:-5px;left:0;width:14px;height:14px;background:var(--ink);border-radius:50%;animation:go 2.4s linear infinite}.wire i:nth-of-type(2){animation-delay:.8s}.wire i:nth-of-type(3){animation-delay:1.6s}@keyframes go{0%{left:0;opacity:0}12%,88%{opacity:1}100%{left:calc(100% - 14px);opacity:0}}
+
+.prod{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch;min-height:86vh}.prod .pic{position:relative;overflow:hidden;display:grid;place-items:center}.prod.mini .pic{background:linear-gradient(#bfe0f0,#e6f0e6)}.prod.flag .pic{background:linear-gradient(#f9d98a,#f7ecd0)}.prod.flag .pic{order:2}.pic img{width:min(112%,1000px);max-width:none}
+.prod .txt{background:#fff;padding:clamp(36px,5vw,84px) var(--pad);display:flex;flex-direction:column;justify-content:center;gap:18px;align-items:flex-start}.txt ul{list-style:none;padding:0;width:100%}.txt li{display:grid;grid-template-columns:8.5em 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.txt li span{color:var(--mut)}.txt>p:first-of-type{font-size:clamp(18px,1.5vw,21px)}
+
+.made{background:var(--haze)}.layers{margin-top:clamp(36px,5vw,72px);display:flex;gap:4px;height:clamp(440px,42vw,580px)}
+.layers article{flex:1;background:#fff;position:relative;overflow:hidden;transition:flex .7s cubic-bezier(.2,.8,.2,1),background .5s;--l:#14251c;--f:transparent;--k:var(--lemon);padding:28px;display:flex;flex-direction:column;justify-content:flex-end;cursor:default}.layers article:is(.on){flex:2.3;background:#cfe5f1}
+.layers svg{position:absolute;top:20px;left:28px;width:560px;max-width:none;height:auto;opacity:.9}.layers p{margin-top:8px;max-width:44ch;min-height:4.7em}
+.layers .draw path{stroke-dasharray:700;stroke-dashoffset:700;transition:stroke-dashoffset 1.6s}.layers .on .draw path{stroke-dashoffset:0}
+
+.who{background:#fff}.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,64px);margin-top:clamp(36px,5vw,72px)}.cols>div{border-top:4px solid var(--ink);padding-top:20px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}.cols p{color:var(--mut)}.cols a{font-weight:650;text-underline-offset:5px;margin-top:auto;padding:8px 0}
+.about{background:var(--sky)}.about .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(36px,7vw,110px)}.about .in p{font-size:clamp(18px,1.5vw,21px);margin-top:18px}.jobs{list-style:none;padding:0;margin-top:18px}.jobs a{display:flex;justify-content:space-between;gap:16px;padding:17px 0;border-top:1px solid var(--line);text-decoration:none;font-weight:600}.jobs a:hover{background:#ffffff80;padding-inline:12px}.jobs a{transition:padding .25s,background .25s}.jobs span{font-weight:400;color:var(--mut)}
+.faq{background:#fff}.faq .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(28px,6vw,96px)}details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:20px 44px 20px 0;font-weight:650;font-size:19px;list-style:none;position:relative}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:6px;top:28px;width:11px;height:11px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .3s}details[open] summary::after{transform:translateY(6px) rotate(225deg)}details p{padding:0 40px 24px 0;color:var(--mut)}
+
+.talk{background:var(--lemon)}.talk .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:start}.talk .lead{color:var(--ink)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#fff;padding:clamp(22px,3vw,40px)}form label{display:grid;gap:6px;font-weight:600;font-size:15px}form .w{grid-column:1/-1}input,select,textarea{font:16px Archivo,sans-serif;color:var(--ink);background:var(--haze);border:2px solid transparent;border-radius:0;padding:13px 12px;width:100%}input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:0}textarea{min-height:120px;resize:vertical}form p{font-size:15px;color:var(--mut)}
+footer{background:#fff;padding:44px var(--pad)}footer .in{display:flex;flex-wrap:wrap;gap:20px 44px;align-items:center;font-size:15px}footer img{width:120px}footer .r{margin-left:auto}footer a{text-underline-offset:4px}
+
+.js [data-r]{opacity:0;transform:translateY(34px);transition:opacity .8s,transform .9s cubic-bezier(.2,.8,.2,1)}.js [data-r].shown{opacity:1;transform:none}
+.js .first h1 span{animation:up 1s cubic-bezier(.2,.8,.2,1) both .15s}.js .first h1 span+span{animation-delay:.32s}.js .first .low{animation:up 1s cubic-bezier(.2,.8,.2,1) both .55s}@keyframes up{from{opacity:0;transform:translateY(44px)}}
+@media(max-width:1000px){nav{display:none;position:absolute;inset:100% 0 auto;background:#fff;flex-direction:column;align-items:flex-start;padding:22px var(--pad) 28px;gap:16px}header.open nav{display:flex}header.open{background:#fff}#menu{display:block}
+.fc .in,.prod,.about .in,.faq .in,.talk .in{grid-template-columns:minmax(0,1fr)}.prod.flag .pic{order:0}.prod .pic{aspect-ratio:1.25}.prod{min-height:0}.layers{flex-direction:column;height:auto}.layers article,.layers article.on{flex:none;padding-top:min(58vw,330px)}.layers svg{width:min(88%,460px)}.layers p{min-height:0}.layers .draw path{stroke-dashoffset:0}}
+@media(max-width:860px){body{font-size:16px}.cols{grid-template-columns:minmax(0,1fr)}.ch>div{top:auto;bottom:84px;transform:none;margin-block:80vh 40vh;align-self:flex-end}.ch{align-items:flex-end}.ch.first{align-items:flex-start}.ch.first>div{align-self:flex-start;padding-top:96px;padding-bottom:26px}.note{padding:20px}.note h2{margin-bottom:10px}#src{font-size:15px;bottom:18px}.note ol{gap:8px}form{grid-template-columns:minmax(0,1fr)}footer .r{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js [data-r]{opacity:1;transform:none}.layers .draw path{stroke-dashoffset:0}}
+</style>
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<a class="skip" href="#products">Skip the flight</a>
+<header>
+  <a href="#top" aria-label="Stride Dynamics, top of page"><img src="../shared/logo.png" alt="Stride Dynamics" width="132" height="38"></a>
+  <button id="menu" aria-expanded="false">Menu</button>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#products">Products</a><a href="#made">Made in India</a><a href="#about">About</a><a href="#faq">Questions</a><a class="btn" href="#talk">Talk to engineering</a></nav>
+</header>
+
+<main id="top">
+<section class="flight" aria-label="One flight, from take-off to landing">
+  <div class="stage"><canvas id="c" role="img" aria-label="Animated 3D scene: a drone crosses farmland, enters a jammed zone, drifts off its route, then finds its position by looking at the ground and lands on its mark"></canvas><div id="src" aria-hidden="true"><i></i><span></span></div></div>
+  <div class="chapters">
+    <section class="ch first" data-ch><div><h1><span>Lose GNSS.</span><span>Not the mission.</span></h1><div class="low"><p>Stride VPS gives drones their position from cameras, not satellites.</p><div class="row"><a class="btn" href="#take-off">Follow the flight</a><a class="btn alt" href="#talk">Talk to engineering</a></div></div></div></section>
+    <section class="ch" data-ch id="take-off"><div class="note"><h2>We have flown this a lot.</h2><dl><div><dt>1,000+</dt><dd>flight hours logged</dd></div><div><dt>20+</dt><dd>airframes integrated</dd></div><div><dt>50+</dt><dd>units delivered</dd></div></dl></div></section>
+    <section class="ch right bad" data-ch><div class="note"><h2>Jammed.</h2><p>GNSS (GPS) is faint by the time it reaches a drone. A jammer on the ground drowns it out with noise.</p><p>Navigation fails. Often the pilot's radio link fails with it.</p></div></section>
+    <section class="ch bad" data-ch><div class="note"><h2>Or spoofed.</h2><p>A fake signal says the drone is still on its route. The drone believes it and flies the wrong way, with no warning.</p></div></section>
+    <section class="ch right" data-ch><div class="note"><h2>It is like walking blindfolded.</h2><p>With no satellites, the autopilot can only guess from its motion sensor. Every small error adds to the last one, and the drone wanders off the route.</p></div></section>
+    <section class="ch good" data-ch id="how"><div class="note"><h2>So look down.</h2><p>Nobody can jam the ground. Stride VPS picks out field corners, rocks and rooftops below, and tracks how they move from frame to frame.</p><p>Paired with a motion sensor, that gives position and speed in real time, on board.</p></div></section>
+    <section class="ch right good" data-ch><div class="note"><h2>Then check the map.</h2><p>A satellite map is loaded before take-off. When a landmark in view matches the map, VPS removes the drift that built up.</p><p>No internet, no ground link, no satellite.</p></div></section>
+    <section class="ch" data-ch><div class="note"><h2>Down on its mark.</h2><p>The route is finished without a single satellite. The next one can be yours.</p><p class="small">This flight is an illustration, not a recorded log.</p></div></section>
+  </div>
+</section>
+
+<section class="band fc"><div class="in"><div data-r><h2>Plugs into the autopilot you already fly.</h2><p class="lead">One module with cameras, computer and sensors inside. It feeds position to ArduPilot or PX4, and your ground station stays the same.</p></div>
+<div class="plug" data-r role="img" aria-label="Stride VPS sends position over MAVLink or NMEA to the flight controller"><div><b>Stride VPS</b><span>Sees and computes</span></div><div class="wire" style="background:var(--ink);aspect-ratio:auto;padding:0;display:block"><em>MAVLink / NMEA</em><i></i><i></i><i></i></div><div><b>Flight controller</b><span>ArduPilot or PX4</span></div></div></div></section>
+
+<section id="products" aria-label="Products">
+  <article class="prod mini"><div class="pic"><img id="pMini" data-ratio="1.35" alt="Render of a quadcopter carrying the Stride VPS module"></div><div class="txt" data-r><h2>VPS Mini</h2><p>Small enough for any frame. Smart enough to stay put. Bolt it on, point it down, and your drone holds position when GNSS doesn't.</p><ul><li><span>Best for</span>Small quads, FPV, indoor and low-altitude work</li><li><span>Airframes</span>Quad, hexa, FPV</li><li><span>Camera</span>Daylight, facing down</li><li><span>Status</span>Shipping</li></ul><a class="btn" href="#talk" data-who="Drone OEM">Check my airframe</a></div></article>
+  <article class="prod flag"><div class="pic"><img id="pFlag" data-ratio="1.35" alt="Render of a fixed-wing VTOL drone carrying the Stride VPS module"></div><div class="txt" data-r><h2>VPS Flagship</h2><p>Goes further. Stays sure the whole way. Our most proven unit, for high, long missions where drift would otherwise end the flight.</p><ul><li><span>Best for</span>Survey and long-range missions</li><li><span>Airframes</span>Quad, hexa, fixed-wing, VTOL</li><li><span>Camera</span>Daylight, facing down</li><li><span>Status</span>Shipping</li></ul><a class="btn" href="#talk" data-who="Drone OEM">Check my airframe</a></div></article>
+</section>
+
+<section class="band made" id="made"><div class="in"><div data-r><h2>Every part. Every line of code. Made in India.</h2><p class="lead">We design the enclosure, the boards and the software ourselves, so we control how good it is and how fast it scales.</p></div>
+<div class="layers" id="layers" data-r><article class="on" tabindex="0"><div data-art="mech"></div><h3>Enclosure and optics</h3><p>Light, rugged housings, sensor mounts and heat paths built for drones.</p></article><article tabindex="0"><div data-art="pcb"></div><h3>Boards and firmware</h3><p>Custom carrier boards that join compute, sensors, power and ports.</p></article><article tabindex="0"><div data-art="match"></div><h3>Vision and map matching</h3><p>Visual-inertial odometry and AI map matching, the core of every VPS.</p></article></div></div></section>
+
+<section class="band who"><div class="in"><h2 data-r>Who flies with Stride</h2><div class="cols"><div data-r><h3>Drone makers</h3><p>Keep the flight controller you already ship. Our engineers help with the mount, the wiring and the parameters.</p><a href="#talk" data-who="Drone OEM">Integrate VPS</a></div><div data-r><h3>Defence and security</h3><p>Navigation that holds through jamming and spoofing. Designed, built and flight-tested in India.</p><a href="#talk" data-who="Defence &amp; security">Request a briefing</a></div><div data-r><h3>Operators</h3><p>Fly warehouses, factories, forests and dense cities, where satellite signals never arrive.</p><a href="#talk" data-who="Operator">Describe your site</a></div></div></div></section>
+
+<section class="band about" id="about"><div class="in"><div data-r><h2>Two aerospace engineers and one weak signal.</h2><p>Stride Dynamics was founded by two IIT Kanpur aerospace engineers who had spent years in UAVs and robotics. Drones were getting cheaper and smarter, yet they all hung on a signal anyone could jam. They started there.</p><p>Today we design, build and test in Rajkot, Gujarat, incubated at SUSEC.</p></div><div data-r><h3>Come and build it with us</h3><ul class="jobs"><li><a href="#talk" data-who="Job seeker">Computer Vision Engineer <span>Engineering</span></a></li><li><a href="#talk" data-who="Job seeker">Embedded Linux Engineer <span>Engineering</span></a></li><li><a href="#talk" data-who="Job seeker">Hardware Design Engineer <span>Hardware</span></a></li><li><a href="#talk" data-who="Job seeker">Flight Test Engineer <span>Flight test</span></a></li></ul></div></div></section>
+
+<section class="band faq" id="faq"><div class="in"><h2 data-r>Straight answers</h2><div data-r>
+<details open><summary>Does VPS replace GNSS?</summary><p>No, it backs it up. When GNSS is healthy you fly as usual. When it is jammed, spoofed or gone, VPS keeps feeding position to your autopilot.</p></details>
+<details><summary>Will it work with my autopilot?</summary><p>VPS talks MAVLink and NMEA, so ArduPilot and PX4 treat it like any other position source. We give you the exact parameter list.</p></details>
+<details><summary>Does it stop my radio link being jammed?</summary><p>No. VPS protects navigation, not communication. Your drone still knows where it is, so it can finish or return on its own when the link drops.</p></details>
+<details><summary>Does it work at night?</summary><p>VPS Mini and Flagship use daylight cameras, so they need enough light to see texture on the ground. Tell us your mission hours and we'll tell you what to expect.</p></details>
+<details><summary>Will you help us integrate?</summary><p>Yes. An engineer works with your team from mounting to the first GNSS-off flight.</p></details></div></div></section>
+
+<section class="band talk" id="talk"><div class="in"><div data-r><h2>Your drone, without GNSS. Let's test it.</h2><p class="lead">Tell us your airframe and autopilot. An engineer replies within 24 hours.</p></div>
+<form data-r><label>Name<input id="name" name="name" required autocomplete="name"></label><label>Organisation<input id="org" name="org" autocomplete="organization"></label><label class="w">Email<input id="email" name="email" type="email" required autocomplete="email"></label><label class="w">Who are you?<select id="who" name="who"><option>Drone OEM</option><option>Defence &amp; security</option><option>Operator</option><option>Investor</option><option>Job seeker</option><option>Other</option></select></label><label class="w">Message<textarea id="message" name="message" required placeholder="Your airframe, autopilot and what you need"></textarea></label><button class="btn w">Send to engineering</button><p class="w" id="sent" role="status">Opens your email app with the message ready.</p></form></div></section>
+</main>
+<footer><div class="in"><img src="../shared/logo.png" alt="Stride Dynamics" width="120" height="35"><a href="mailto:info@stridedynamics.com">info@stridedynamics.com</a><a href="https://www.linkedin.com/company/stride-dynamics/">LinkedIn</a><span class="r">© 2026 Stride Dynamics Private Limited, Rajkot, India</span></div></footer>
+
+<script src="../shared/three.js"></script>
+<script src="../shared/kit.js"></script>
+<script>
+{
+const S = Stride, T = THREE; S.page();
+const layers = [...document.querySelectorAll("#layers article")]; layers.forEach((a) => ["mouseenter", "focus", "click"].forEach((ev) => a.addEventListener(ev, () => layers.forEach((b) => b.classList.toggle("on", b === a)))));
+
+const canvas = document.getElementById("c"), stage = canvas.parentElement, R = S.renderer(canvas); R.toneMappingExposure = 1.05;
+const scene = new T.Scene(); S.studio(scene, R, 0.34); scene.fog = new T.Fog(0xe4ede0, 62, 190);
+const cam = new T.PerspectiveCamera(36, 1, 0.3, 400);
+const sun = new T.DirectionalLight(0xfff3d6, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 120 }); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target, new T.HemisphereLight(0xd6ecff, 0x7f8f4c, 0.7));
+
+/* ---------- farmland: one drawing used twice, as the ground and as the stored map ---------- */
+const X0 = -70, XL = 260, ZL = 130, rnd = S.rand(21);
+const crops = ["#8fae4b", "#a9bf5a", "#6f9a48", "#c9b45c", "#e0c758", "#b5894f", "#7fa85a", "#94743f", "#bccb74", "#5f8c46"], fields = [];
+for (let i = 0; i < 26; i++) { const cx = i * 10; let z = 0; while (z < ZL) { const d = 7 + rnd() * 9; fields.push([cx, z, 10, d, crops[Math.floor(rnd() * crops.length)], rnd() > 0.5, rnd()]); z += d; } }
+const skew = (x, z) => [x + Math.sin(z * 0.06) * 3 + Math.sin(z * 0.021 + 1) * 5, z + Math.sin(x * 0.05) * 3.2];
+const river = (x) => 34 + Math.sin(x * 0.035) * 11 + Math.sin(x * 0.09) * 2.5, road = (x) => 92 + Math.sin(x * 0.028 + 2) * 7;
+const draw = (map) => {
+  const c = document.createElement("canvas"), k = S.small() ? 11 : 15.7; c.width = XL * k; c.height = ZL * k; const g = c.getContext("2d"); g.scale(k, k); g.lineJoin = "round";
+  g.fillStyle = map ? "#fbfaf4" : "#87a552"; g.fillRect(0, 0, XL, ZL);
+  for (const [x, z, w, d, col, dir, q] of fields) {
+    const p = [skew(x, z), skew(x + w, z), skew(x + w, z + d), skew(x, z + d)]; g.beginPath(); p.forEach((a, i) => (i ? g.lineTo(...a) : g.moveTo(...a))); g.closePath();
+    if (map) { g.fillStyle = q > 0.55 ? "#e3efe0" : q > 0.3 ? "#f6edcd" : "#fbfaf4"; g.fill(); g.strokeStyle = "#14251c"; g.lineWidth = 0.14; g.stroke(); continue; }
+    g.fillStyle = col; g.fill(); g.save(); g.clip(); g.strokeStyle = q > 0.5 ? "rgba(255,255,220,.16)" : "rgba(40,50,10,.14)"; g.lineWidth = 0.22;
+    for (let t = -4; t < 24; t += 0.62) { g.beginPath(); dir ? (g.moveTo(...skew(x - 2, z + t)), g.lineTo(...skew(x + w + 2, z + t + q))) : (g.moveTo(...skew(x + t, z - 1)), g.lineTo(...skew(x + t + q, z + d + 1))); g.stroke(); } g.restore();
+    g.strokeStyle = "rgba(64,82,34,.55)"; g.lineWidth = 0.42; g.stroke();
+  }
+  const path = (f, w, col) => { g.beginPath(); for (let x = 0; x <= XL; x += 2) x ? g.lineTo(x, f(x)) : g.moveTo(x, f(x)); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
+  if (map) { path(river, 6, "#14251c"); path(river, 5.6, "#a9d3ea"); path(road, 2, "#14251c"); path(road, 1.6, "#fff"); } else { path(river, 8, "#c8bf8a"); path(river, 5.6, "#5fa3bd"); path((x) => river(x) - 0.8, 1.6, "rgba(255,255,255,.18)"); path(road, 2.6, "#c2b283"); path(road, 1.5, "#e9e1c8"); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+};
+const ground = new T.Mesh(new T.PlaneGeometry(XL, ZL), new T.MeshStandardMaterial({ map: draw(false), roughness: 1, envMapIntensity: 0.4 })); ground.rotation.x = -Math.PI / 2; ground.position.set(X0 + XL / 2, 0, 0); ground.receiveShadow = true; scene.add(ground);
+const far = new T.Mesh(new T.PlaneGeometry(900, 700), new T.MeshStandardMaterial({ color: 0x9fb468, roughness: 1 })); far.rotation.x = -Math.PI / 2; far.position.set(60, -0.3, 0); scene.add(far);
+// hills on the horizon
+[[-105, 15, 0xb9cfc4, 3], [-135, 25, 0xcbdcdb, 8]].forEach(([z, h, col, sd]) => { const r = S.rand(sd), s = new T.Shape(); s.moveTo(-260, -2); for (let x = -260; x <= 380; x += 16) s.lineTo(x, h * (0.45 + 0.3 * Math.sin(x * 0.021 + sd) + 0.16 * Math.sin(x * 0.057) + 0.1 * r())); s.lineTo(380, -2); const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshBasicMaterial({ color: col, fog: false, toneMapped: false })); m.position.z = z; scene.add(m); });
+// clouds
+{ const r = S.rand(4), geo = new T.IcosahedronGeometry(1, 3), mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, fog: false, emissive: 0xdfeaf0, emissiveIntensity: 0.35 }); for (let i = 0; i < 12; i++) { const g = new T.Group(); for (let k = 0; k < 5; k++) { const b = new T.Mesh(geo, mat); b.position.set((k - 2) * 3.4, r() * 1.4, r() * 2); b.scale.set(3.6 + r() * 2, 1.3 + r() * 1.6 - Math.abs(k - 2) * 0.3, 2.4); g.add(b); } g.position.set(-70 + i * 26, 27 + r() * 12, -72 - r() * 30); scene.add(g); } }
+// trees and houses
+{ const r = S.rand(9), o = new T.Object3D(), N = 620, crown = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), N), trunk = new T.InstancedMesh(new T.CylinderGeometry(0.08, 0.12, 1, 6), new T.MeshStandardMaterial({ color: 0x6d5334, roughness: 1 }), N), col = new T.Color(); crown.castShadow = true;
+  for (let i = 0; i < N; i++) { const f = fields[Math.floor(r() * fields.length)], e = r(); let [x, z] = r() > 0.5 ? skew(f[0], f[1] + e * f[3]) : skew(f[0] + e * f[2], f[1]); if (Math.abs(z - river(x)) < 5 || Math.abs(z - road(x)) < 2.5) { z += 7; } const wx = x + X0, wz = z - ZL / 2, s = 0.45 + r() * 0.75, pad = Math.hypot(wx - 126, wz) < 7; o.position.set(wx, pad ? -5 : s * 1.35, wz); o.scale.set(s, s * (1 + r() * 0.35), s); o.rotation.y = r() * 6; o.updateMatrix(); crown.setMatrixAt(i, o.matrix); crown.setColorAt(i, col.setHSL(0.24 + r() * 0.09, 0.42, 0.26 + r() * 0.14)); o.position.y = pad ? -5 : s * 0.4; o.scale.set(s, s, s); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix); } scene.add(crown, trunk);
+  const wall = new T.MeshStandardMaterial({ color: 0xf5eee0, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0xb8552f, roughness: 0.9, flatShading: true });
+  for (let i = 0; i < 46; i++) { const cl = [14, 58, 96, 132][i % 4], x = cl + (r() - 0.5) * 22, z = road(x - X0) - ZL / 2 + (r() > 0.5 ? 1 : -1) * (3 + r() * 5), w = 1.5 + r() * 1.6, d = 1.4 + r(), h = 1 + r() * 0.5, g = new T.Group(); g.add(S.at(S.mesh(new T.BoxGeometry(w, h, d), wall), 0, h / 2, 0)); const rf = S.mesh(new T.CylinderGeometry(0.02, 1, 1, 4, 1), roof); rf.rotation.y = Math.PI / 4; const rg = new T.Group(); rg.add(rf); rg.scale.set(w * 0.8, 0.7, d * 0.8); g.add(S.at(rg, 0, h + 0.35, 0)); g.position.set(x, 0, z); g.rotation.y = r() * 0.6; scene.add(g); } }
+
+/* ---------- the flight: one value per chapter ---------- */
+//            hero         cruise       jammed       spoofed       drifting      look down     map match    landed
+const pos  = [[0, 9, 0],   [22, 9, 0],  [46, 9, 0],  [66, 9, 8],   [84, 9, 17],  [98, 7.5, 0],   [110, 9, 0], [126, 0.84, 0]];
+const eye  = [[7, -1.5, 9.5], [-11, 1.5, 11], [-17, 6, 19], [-21, 10, 3], [-7, 46, 20], [-8, 4.5, 12], [0, 25, 9], [7, 3.4, 9]];
+const look = [[0, 1.1, 0], [3, 3.5, -4], [9, -1, -3], [4, -3, -4], [-13, -9, -9], [1.5, -4.2, 0], [0, -9, 0], [0, 0.6, 0]];
+const side = [-0.2, -0.2, 0.2, -0.24, 0.2, -0.2, 0.24, -0.2]; // which way the picture shifts to leave room for words
+const quad = S.quad({ accent: 0xffd400 }); scene.add(quad);
+const RED = 0xe23a22, BLUE = 0x1a78c2;
+const jam = S.jammer(); jam.scale.setScalar(1.5); jam.position.set(66, 0, -8); scene.add(jam);
+const dome = new T.Mesh(new T.SphereGeometry(20, 64, 32, 0, 6.2832, 0, Math.PI / 2), new T.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.13, side: T.DoubleSide, depthWrite: false, fog: false })); dome.position.copy(jam.position); scene.add(dome);
+const waves = [0, 1, 2].map(() => { const m = new T.Mesh(new T.RingGeometry(0.985, 1, 96), new T.MeshBasicMaterial({ color: RED, transparent: true, side: T.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(66, 0.15, -8); scene.add(m); return m; });
+// satellites and their signal beams
+const sats = [[7, 10, -13], [16, 13, -6], [-3, 14, -16]].map((o) => { const g = S.satellite(); g.scale.setScalar(1.25); const beam = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 1, 8), new T.MeshBasicMaterial({ color: BLUE, transparent: true, fog: false })); scene.add(g, beam); return { g, beam, o }; });
+const fake = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1, 8), new T.MeshBasicMaterial({ color: RED, transparent: true, fog: false })); scene.add(fake);
+const link = (m, a, b) => { m.position.copy(a).lerp(b, 0.5); m.scale.y = a.distanceTo(b); m.quaternion.setFromUnitVectors(up, tmp.copy(b).sub(a).normalize()); }, up = new T.Vector3(0, 1, 0), tmp = new T.Vector3(), a3 = new T.Vector3(), b3 = new T.Vector3();
+// where a spoofed drone believes it is
+const ghost = S.quad({ module: false }); const gm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, toneMapped: false, fog: false }); ghost.traverse((o) => { if (o.isMesh) { o.visible = !o.geometry.parameters?.segments; o.material = gm; o.castShadow = false; o.renderOrder = 5; } }); scene.add(ghost);
+// planned route (white dashes) and the path really flown
+const flat = (n, col) => { const m = new T.InstancedMesh(new T.BoxGeometry(1, 0.05, 0.34), new T.MeshBasicMaterial({ color: col, toneMapped: false }), n); m.frustumCulled = false; scene.add(m); return m; }, o3 = new T.Object3D();
+const plan = flat(66, 0xffffff); for (let i = 0; i < 66; i++) { o3.position.set(-4 + i * 2, 0.12, 0); o3.updateMatrix(); plan.setMatrixAt(i, o3.matrix); }
+const wob = (s) => { const p = S.key(pos, s), d = S.step(2.2, 2.9, s) * (1 - S.step(4.1, 4.7, s)); return [p[0], p[1], p[2] + d * Math.sin(p[0] * 0.42) * 1.2, d]; };
+const NT = 420, trail = flat(NT, 0xffffff), tc = new T.Color(), tS = []; for (let i = 0; i < NT; i++) { const s = (i / NT) * 7, p = wob(s), q = wob(s + 0.02); o3.position.set(p[0], 0.2, p[2]); o3.rotation.y = -Math.atan2(q[2] - p[2], q[0] - p[0]); o3.scale.set(0.42, 1, 1.25); o3.updateMatrix(); trail.setMatrixAt(i, o3.matrix); trail.setColorAt(i, tc.set(s < 2 ? BLUE : s < 4.35 ? RED : 0xffe03d)); tS.push(s); }
+// tracked features on the ground, with rays from the lens
+const plus = new T.Shape(); { const a = 0.09, b = 0.42; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach((p, i) => (i ? plus.lineTo(...p) : plus.moveTo(...p))); }
+const NF = 150, fr = S.rand(33), feat = Array.from({ length: NF }, () => [84 + fr() * 40, (fr() - 0.5) * 22, fr()]), marks = new T.InstancedMesh(new T.ShapeGeometry(plus), new T.MeshBasicMaterial({ color: 0xffe03d, toneMapped: false, fog: false, side: T.DoubleSide }), NF); marks.frustumCulled = false; scene.add(marks);
+const rays = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0xffe03d, transparent: true, toneMapped: false, fog: false })); rays.geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(NF * 6), 3)); rays.frustumCulled = false; scene.add(rays);
+// stored map sheet that slides into register with the ground
+const MW = 13, MD = 17, mapTex = draw(true), sheet = new T.Group(), mg = new T.PlaneGeometry(MW, MD); { const cx = 110 + MW / 2, uv = mg.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (cx - MW / 2 + uv.getX(i) * MW - X0) / XL, (ZL / 2 - MD / 2 + uv.getY(i) * MD) / ZL); }
+const sm = new T.Mesh(mg, new T.MeshBasicMaterial({ map: mapTex, transparent: true, toneMapped: false, fog: false })); sm.rotation.x = -Math.PI / 2; const rim = new T.Mesh(new T.PlaneGeometry(MW + 0.5, MD + 0.5), new T.MeshBasicMaterial({ color: 0x14251c, transparent: true, fog: false })); rim.rotation.x = -Math.PI / 2; rim.position.y = -0.03; sheet.add(rim, sm); scene.add(sheet);
+// landing mark
+{ const g = new T.Group(), w = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), d = new T.MeshStandardMaterial({ color: 0x2c4a3a, roughness: 1 }), add = (geo, m, y) => { const o = new T.Mesh(geo, m); o.rotation.x = -Math.PI / 2; o.position.y = y; o.receiveShadow = true; g.add(o); }; add(new T.CircleGeometry(4.6, 64), d, 0.1); add(new T.RingGeometry(3.9, 4.25, 64), w, 0.13); add(new T.RingGeometry(1.7, 1.95, 48), w, 0.13); add(new T.PlaneGeometry(9.4, 0.2), w, 0.125); add(new T.PlaneGeometry(0.2, 9.4), w, 0.125); g.position.set(126, 0, 0); scene.add(g); }
+
+let W = 1, H = 1; const fit = () => { W = stage.clientWidth; H = stage.clientHeight; R.setSize(W, H, false); cam.aspect = W / H; }; new ResizeObserver(fit).observe(stage); fit();
+const tl = S.timeline(), src = document.getElementById("src"), srcT = src.querySelector("span"), states = [["", ""], ["", "Position from satellites"], ["lost", "Satellites lost"], ["lost", "False position"], ["lost", "Position unknown"], ["seen", "Position from cameras"], ["seen", "Position checked on the map"], ["seen", "Landed by sight"]];
+let mx = 0, my = 0, px = 0, py = 0; addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
+S.loop(canvas, (t, dt) => {
+  const s = tl.value(dt), p = wob(s), v = wob(s + 0.03), small = W < 860, fly = 1 - S.step(6.6, 7, s);
+  quad.position.set(p[0], p[1] + Math.sin(t * 1.3) * 0.12 * fly, p[2] + Math.sin(t * 0.8) * 0.1 * fly); const mv = S.clamp(tl.raw() - s, -0.6, 0.6);
+  quad.rotation.set(Math.sin(t * 0.9) * 0.03 * fly + p[3] * Math.sin(t * 2.3) * 0.12, -Math.atan2(v[2] - p[2], Math.max(0.2, v[0] - p[0])) * fly, (-0.05 - mv * 0.35) * fly); quad.userData.tick(dt * (0.12 + fly));
+  px += (mx - px) * 0.05; py += (my - py) * 0.05;
+  const e = S.key(eye, s), l = S.key(look, s), k = small ? 1.75 : Math.max(1, 1.6 / (W / H)), bx = S.key(pos, s);
+  cam.position.set(bx[0] + e[0] * k, Math.max(0.9, bx[1] + e[1] * (e[1] > 0 ? k : 1)), bx[2] + e[2] * k); cam.position.x += px * 1.6; cam.position.y += -py * 0.8; cam.lookAt(bx[0] + l[0], bx[1] + l[1], bx[2] + l[2]);
+  small ? cam.setViewOffset(W, H, 0, H * (s < 0.5 ? 0.02 : 0.2), W, H) : cam.setViewOffset(W, H, S.key(side, s) * W, 0, W, H); cam.updateProjectionMatrix();
+  sun.position.set(bx[0] + 22, 38, 24); sun.target.position.set(bx[0], 0, bx[2]);
+  // satellites hold until the drone reaches the jammed zone
+  const on = 1 - S.step(1.55, 2, s), seen = on * S.step(0.35, 0.9, s); for (const q of sats) { q.g.position.set(bx[0] + q.o[0], 9 + q.o[1] - 5, q.o[2]); q.g.visible = s > 0.2 && s < 3; q.beam.visible = seen > 0.01; link(q.beam, a3.copy(q.g.position), b3.copy(quad.position)); q.beam.material.opacity = seen * (0.55 + 0.45 * Math.sin(t * 5 + q.o[0])); }
+  const near = S.step(0.9, 1.8, s) * (1 - S.step(4.4, 5, s)); dome.visible = near > 0.01; dome.material.opacity = near * 0.15; dome.scale.setScalar(0.9 + near * 0.1 + Math.sin(t * 2) * 0.004);
+  waves.forEach((w, i) => { const f = (t * 0.28 + i / 3) % 1; w.scale.setScalar(1 + f * 19); w.material.opacity = near * (1 - f) * 0.9; });
+  const sp = S.step(2.35, 2.9, s) * (1 - S.step(3.3, 3.8, s)); ghost.visible = fake.visible = sp > 0.01; ghost.position.set(quad.position.x + 1, quad.position.y, 0); gm.opacity = sp * (0.82 + 0.16 * Math.sin(t * 5)); link(fake, a3.set(66, 6.2, -8), b3.copy(quad.position)); fake.material.opacity = sp * (0.6 + 0.4 * Math.sin(t * 9));
+  let n = 0; while (n < NT && tS[n] < s) n++; trail.count = n;
+  // sight
+  const eyeOn = S.step(4.35, 4.95, s) * (1 - S.step(6.4, 6.85, s)), A = rays.geometry.attributes.position.array; let c = 0;
+  marks.visible = rays.visible = eyeOn > 0.01; if (marks.visible) { feat.forEach(([x, z, r], i) => { const d = Math.hypot(x - quad.position.x, z - quad.position.z) / 9, w = eyeOn * S.clamp((1.1 - d) * 3) * S.step(0, 0.5, eyeOn * 1.6 - r), z2 = 0.75 + 0.25 * Math.sin(t * 4 + r * 40); o3.position.set(x, 0.32, z); o3.rotation.set(-Math.PI / 2, 0, 0); o3.scale.setScalar(Math.max(0.0001, w * z2 * 1.15)); o3.updateMatrix(); marks.setMatrixAt(i, o3.matrix); if (w > 0.5 && r > 0.55) A.set([quad.position.x - 0.3, quad.position.y - 0.4, quad.position.z, x, 0.3, z], 6 * c++); }); marks.instanceMatrix.needsUpdate = true; rays.geometry.setDrawRange(0, c * 2); rays.geometry.attributes.position.needsUpdate = true; rays.material.opacity = 0.75 * eyeOn; }
+  const m = S.step(5.25, 5.92, s), out = S.step(6.25, 6.7, s); sheet.visible = m > 0.01 && out < 0.99; sheet.position.set(110 + MW / 2 + (1 - m) * 12, 0.26 + (1 - m) * 5 + out * 3, (1 - m) * -7); sheet.rotation.y = (1 - m) * -0.6; sm.material.opacity = rim.material.opacity = S.clamp(m * 2) * (1 - out);
+  const ci = Math.round(s); if (src.dataset.i !== String(ci)) { src.dataset.i = ci; src.className = states[ci][0] + (ci ? " on" : ""); if (ci) srcT.textContent = states[ci][1]; }
+  R.render(scene, cam);
+});
+S.snap([{ el: document.getElementById("pMini"), obj: S.quad({ accent: 0xffd400 }), az: 0.75, elv: -0.2, dist: 9.4, fov: 26 }, { el: document.getElementById("pFlag"), obj: S.vtol({ accent: 0xffd400 }), az: 0.8, elv: -0.22, dist: 8.6, fov: 26 }]);
+}
+</script>
+</body>
+</html>
