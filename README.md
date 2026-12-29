@@ -9,7 +9,7 @@ Six different ways to tell one story: a drone loses its satellite signal and fin
 | 1 | [The flight](https://yashchauhan008.github.io/stride-dynamics-concepts/1-flight/) | Scroll through one mission, from take-off to landing |
 | 2 | [Points](https://yashchauhan008.github.io/stride-dynamics-concepts/2-points/) | Thousands of dots become a drone, scatter and find their place again |
 | 3 | [The box](https://yashchauhan008.github.io/stride-dynamics-concepts/3-the-box/) | The product opens up and introduces itself |
-| 4 | [Blackout](https://yashchauhan008.github.io/stride-dynamics-concepts/4-blackout/) | GNSS jammer trucks cut the satellites off, and the drone flies on. With a game you can fly |
+| 4 | [Blackout](https://yashchauhan008.github.io/stride-dynamics-concepts/4-blackout/) | A night film with a game you can fly |
 | 5 | [Comic](https://yashchauhan008.github.io/stride-dynamics-concepts/5-comic/) | A 3D comic with two endings |
 | 6 | [Pop-up book](https://yashchauhan008.github.io/stride-dynamics-concepts/6-popup-book/) | A rhyming paper story |
 

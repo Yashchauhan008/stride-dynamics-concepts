@@ -89,7 +89,7 @@ footer{background:#fff;padding:44px var(--pad)}footer .in{display:flex;flex-wrap
   <div class="chapters">
     <section class="ch first" data-ch><div><h1><span>Lose GNSS.</span><span>Not the mission.</span></h1><div class="low"><p>Stride VPS gives drones their position from cameras, not satellites.</p><div class="row"><a class="btn" href="#take-off">Follow the flight</a><a class="btn alt" href="#talk">Talk to engineering</a></div></div></div></section>
     <section class="ch" data-ch id="take-off"><div class="note"><h2>We have flown this a lot.</h2><dl><div><dt>1,000+</dt><dd>flight hours logged</dd></div><div><dt>20+</dt><dd>airframes integrated</dd></div><div><dt>50+</dt><dd>units delivered</dd></div></dl></div></section>
-    <section class="ch right bad" data-ch><div class="note"><h2>Jammed.</h2><p>GNSS (GPS) is faint by the time it reaches a drone. A jammer on the ground drowns it out with noise.</p><p>Navigation fails.</p></div></section>
+    <section class="ch right bad" data-ch><div class="note"><h2>Jammed.</h2><p>GNSS (GPS) is faint by the time it reaches a drone. A jammer on the ground drowns it out with noise.</p><p>Navigation fails. Often the pilot's radio link fails with it.</p></div></section>
     <section class="ch bad" data-ch><div class="note"><h2>Or spoofed.</h2><p>A fake signal says the drone is still on its route. The drone believes it and flies the wrong way, with no warning.</p></div></section>
     <section class="ch right" data-ch><div class="note"><h2>It is like walking blindfolded.</h2><p>With no satellites, the autopilot can only guess from its motion sensor. Every small error adds to the last one, and the drone wanders off the route.</p></div></section>
     <section class="ch good" data-ch id="how"><div class="note"><h2>So look down.</h2><p>Nobody can jam the ground. Stride VPS picks out field corners, rocks and rooftops below, and tracks how they move from frame to frame.</p><p>Paired with a motion sensor, that gives position and speed in real time, on board.</p></div></section>
@@ -116,7 +116,7 @@ footer{background:#fff;padding:44px var(--pad)}footer .in{display:flex;flex-wrap
 <section class="band faq" id="faq"><div class="in"><h2 data-r>Straight answers</h2><div data-r>
 <details open><summary>Does VPS replace GNSS?</summary><p>No, it backs it up. When GNSS is healthy you fly as usual. When it is jammed, spoofed or gone, VPS keeps feeding position to your autopilot.</p></details>
 <details><summary>Will it work with my autopilot?</summary><p>VPS talks MAVLink and NMEA, so ArduPilot and PX4 treat it like any other position source. We give you the exact parameter list.</p></details>
-<details><summary>Does it stop my radio link being jammed?</summary><p>No. VPS protects navigation against GNSS jammers and spoofers. RC jammers are a different device: they block the radio link between pilot and drone, and VPS does not solve that.</p></details>
+<details><summary>Does it stop my radio link being jammed?</summary><p>No. VPS protects navigation, not communication. Your drone still knows where it is, so it can finish or return on its own when the link drops.</p></details>
 <details><summary>Does it work at night?</summary><p>VPS Mini and Flagship use daylight cameras, so they need enough light to see texture on the ground. Tell us your mission hours and we'll tell you what to expect.</p></details>
 <details><summary>Will you help us integrate?</summary><p>Yes. An engineer works with your team from mounting to the first GNSS-off flight.</p></details></div></div></section>
 
